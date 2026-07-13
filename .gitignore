@@ -1,4 +1,5 @@
 .worktrees/
+unpacked-extension/
 node_modules/
 dist/
 release/
