@@ -1,6 +1,7 @@
-import type { MediaItem } from "../shared/messages";
+import { MAX_MEDIA_ITEMS, type MediaItem } from "../shared/messages";
+import { POST_PATH_PATTERN } from "../shared/post-path";
+import { isTrustedMediaHost } from "../shared/trusted-media-hosts";
 
-const POST_PATH_PATTERN = /^\/@[^/]+\/post\/[^/?#]+\/?$/;
 const VIDEO_COVER_MARKERS = [
   "video_default_cover_frame",
   "video_cover",
@@ -15,7 +16,9 @@ export interface ExtractedMedia {
 function httpsUrl(value: string): string | null {
   try {
     const url = new URL(value, location.origin);
-    return url.protocol === "https:" ? url.href : null;
+    return url.protocol === "https:" && isTrustedMediaHost(url.hostname)
+      ? url.href
+      : null;
   } catch {
     return null;
   }
@@ -48,9 +51,17 @@ function isProfileImage(image: HTMLImageElement): boolean {
   }
 }
 
+// Video cover/poster images sit within a few wrapper divs of the <video> in
+// Threads' carousel markup; capping the walk avoids scanning the whole card.
+const VIDEO_PROXIMITY_DEPTH = 5;
+
 function hasNearbyVideo(image: HTMLImageElement, card: Element): boolean {
   let ancestor = image.parentElement;
-  for (let depth = 0; ancestor && ancestor !== card && depth < 5; depth += 1) {
+  for (
+    let depth = 0;
+    ancestor && ancestor !== card && depth < VIDEO_PROXIMITY_DEPTH;
+    depth += 1
+  ) {
     if (ancestor.querySelector("video")) return true;
     ancestor = ancestor.parentElement;
   }
@@ -93,7 +104,7 @@ export function extractMedia(card: Element, postPath: string): ExtractedMedia {
   for (const element of card.querySelectorAll<HTMLImageElement | HTMLVideoElement>(
     "img, video",
   )) {
-    if (items.length >= 20) break;
+    if (items.length >= MAX_MEDIA_ITEMS) break;
     if (belongsToNestedPost(element, postPath)) continue;
 
     if (element instanceof HTMLVideoElement) {

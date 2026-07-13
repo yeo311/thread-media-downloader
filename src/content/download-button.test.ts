@@ -2,12 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DownloadMediaResponse } from "../shared/messages";
 import { findPostContexts } from "./post-discovery";
-import { mountDownloadButton, type SendDownloadRequest } from "./download-button";
+import {
+  mountDownloadButton,
+  summarizeDownloadResult,
+  type SendDownloadRequest,
+} from "./download-button";
 
 function renderPost(): ReturnType<typeof findPostContexts>[number] {
   document.body.innerHTML = `<article id="card">
     <a href="/@wcvnzr/post/post-id"><time>1h</time></a>
-    <img alt="Photo" src="https://cdn.example/photo.jpg">
+    <img alt="Photo" src="https://scontent.cdninstagram.com/photo.jpg">
     <div data-actions>
       ${Array.from({ length: 4 }, (_, index) => `<div><div role="button"><svg aria-label="a${index}"></svg></div></div>`).join("")}
     </div>
@@ -19,6 +23,50 @@ const success: DownloadMediaResponse = {
   ok: true,
   results: [{ index: 1, ok: true, downloadId: 11 }],
 };
+
+describe("summarizeDownloadResult", () => {
+  it("reports success when every item downloaded", () => {
+    expect(
+      summarizeDownloadResult(
+        { ok: true, results: [{ index: 1, ok: true, downloadId: 1 }] },
+        0,
+      ),
+    ).toEqual({ state: "success", message: "1개 다운로드 시작됨" });
+  });
+
+  it("reports partial when some items fail", () => {
+    expect(
+      summarizeDownloadResult(
+        {
+          ok: false,
+          results: [
+            { index: 1, ok: true, downloadId: 1 },
+            { index: 2, ok: false, error: "failed" },
+          ],
+        },
+        0,
+      ),
+    ).toEqual({ state: "partial", message: "1개 다운로드, 1개 실패" });
+  });
+
+  it("counts unsupported items as failures even when the response is ok", () => {
+    expect(
+      summarizeDownloadResult(
+        { ok: true, results: [{ index: 1, ok: true, downloadId: 1 }] },
+        1,
+      ),
+    ).toEqual({ state: "partial", message: "1개 다운로드, 1개 실패" });
+  });
+
+  it("reports error when nothing downloaded", () => {
+    expect(
+      summarizeDownloadResult(
+        { ok: false, results: [{ index: 1, ok: false, error: "failed" }] },
+        0,
+      ),
+    ).toEqual({ state: "error", message: "미디어 다운로드에 실패했습니다" });
+  });
+});
 
 describe("mountDownloadButton", () => {
   beforeEach(() => {
@@ -56,7 +104,7 @@ describe("mountDownloadButton", () => {
       type: "DOWNLOAD_MEDIA",
       username: "wcvnzr",
       postId: "post-id",
-      items: [{ type: "image", url: "https://cdn.example/photo.jpg" }],
+      items: [{ type: "image", url: "https://scontent.cdninstagram.com/photo.jpg" }],
     });
     expect(slot.dataset.tmdState).toBe("success");
   });

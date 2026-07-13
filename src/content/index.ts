@@ -22,6 +22,42 @@ export function scanAndMount(root: ParentNode, send: SendDownloadRequest): numbe
   return mounted;
 }
 
+// Threads is a client-rendered SPA: navigating between the feed and a post
+// doesn't reload the page, only calls history.pushState/replaceState (or
+// pops via back/forward). Hooking those gives near-instant rescans; the
+// interval below stays only as a fallback for navigations that bypass the
+// History API somehow, so nothing regresses if the hooks ever miss one.
+function watchRouteChanges(onChange: () => void): () => void {
+  let lastUrl = location.href;
+  const checkForChange = (): void => {
+    if (location.href === lastUrl) return;
+    lastUrl = location.href;
+    onChange();
+  };
+
+  const originalPushState = history.pushState.bind(history);
+  const originalReplaceState = history.replaceState.bind(history);
+  history.pushState = function (...args: Parameters<History["pushState"]>) {
+    originalPushState(...args);
+    checkForChange();
+  };
+  history.replaceState = function (
+    ...args: Parameters<History["replaceState"]>
+  ) {
+    originalReplaceState(...args);
+    checkForChange();
+  };
+  window.addEventListener("popstate", checkForChange);
+  const fallbackTimer = window.setInterval(checkForChange, 500);
+
+  return () => {
+    history.pushState = originalPushState;
+    history.replaceState = originalReplaceState;
+    window.removeEventListener("popstate", checkForChange);
+    window.clearInterval(fallbackTimer);
+  };
+}
+
 export function startThreadsMediaDownloader(
   targetDocument: Document,
   send: SendDownloadRequest,
@@ -29,7 +65,6 @@ export function startThreadsMediaDownloader(
   scanAndMount(targetDocument, send);
   const pending = new Set<ParentNode>();
   let frameId: number | null = null;
-  let lastUrl = location.href;
 
   const schedule = (root: ParentNode): void => {
     pending.add(root);
@@ -50,15 +85,11 @@ export function startThreadsMediaDownloader(
   });
   observer.observe(targetDocument.documentElement, { childList: true, subtree: true });
 
-  const routeTimer = window.setInterval(() => {
-    if (location.href === lastUrl) return;
-    lastUrl = location.href;
-    schedule(targetDocument);
-  }, 500);
+  const stopWatchingRoute = watchRouteChanges(() => schedule(targetDocument));
 
   return () => {
     observer.disconnect();
-    window.clearInterval(routeTimer);
+    stopWatchingRoute();
     if (frameId !== null) cancelAnimationFrame(frameId);
     pending.clear();
   };

@@ -46,11 +46,35 @@ function resetLater(
   }, 1_500);
 }
 
+interface DownloadSummary {
+  state: "success" | "partial" | "error";
+  message: string;
+}
+
+export function summarizeDownloadResult(
+  response: DownloadMediaResponse,
+  unsupportedCount: number,
+): DownloadSummary {
+  const succeeded = response.results.filter((result) => result.ok).length;
+  const failed = response.results.length - succeeded + unsupportedCount;
+
+  if (succeeded === 0) {
+    return { state: "error", message: "미디어 다운로드에 실패했습니다" };
+  }
+  if (failed > 0 || !response.ok) {
+    return {
+      state: "partial",
+      message: `${succeeded}개 다운로드, ${failed}개 실패`,
+    };
+  }
+  return { state: "success", message: `${succeeded}개 다운로드 시작됨` };
+}
+
 export function mountDownloadButton(
   context: PostContext,
   send: SendDownloadRequest,
 ): HTMLElement {
-  const initial = extractMedia(context.card, context.postPath);
+  const initial = context.media;
   const slot = document.createElement("div");
   slot.className = "tmd-action-slot";
   slot.dataset.tmdActionSlot = "";
@@ -93,21 +117,8 @@ export function mountDownloadButton(
         items: extracted.items,
       });
       if (!slot.isConnected) return;
-      const succeeded = response.results.filter((result) => result.ok).length;
-      const failed = response.results.length - succeeded + extracted.unsupportedCount;
-      if (succeeded === 0) {
-        setState(slot, button, status, "error", "미디어 다운로드에 실패했습니다");
-      } else if (failed > 0 || !response.ok) {
-        setState(
-          slot,
-          button,
-          status,
-          "partial",
-          `${succeeded}개 다운로드, ${failed}개 실패`,
-        );
-      } else {
-        setState(slot, button, status, "success", `${succeeded}개 다운로드 시작됨`);
-      }
+      const summary = summarizeDownloadResult(response, extracted.unsupportedCount);
+      setState(slot, button, status, summary.state, summary.message);
     } catch {
       if (!slot.isConnected) return;
       setState(slot, button, status, "error", "미디어 다운로드에 실패했습니다");

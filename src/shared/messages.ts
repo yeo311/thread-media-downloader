@@ -1,3 +1,7 @@
+import { isTrustedMediaHost } from "./trusted-media-hosts";
+
+export const MAX_MEDIA_ITEMS = 20;
+
 export type MediaType = "image" | "video";
 
 export interface MediaItem {
@@ -30,7 +34,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isHttpsUrl = (value: unknown): value is string => {
   if (typeof value !== "string") return false;
   try {
-    return new URL(value).protocol === "https:";
+    const url = new URL(value);
+    return url.protocol === "https:" && isTrustedMediaHost(url.hostname);
   } catch {
     return false;
   }
@@ -47,7 +52,11 @@ export function isDownloadMediaRequest(
   if (typeof value.postId !== "string" || value.postId.length === 0) {
     return false;
   }
-  if (!Array.isArray(value.items) || value.items.length < 1 || value.items.length > 20) {
+  if (
+    !Array.isArray(value.items) ||
+    value.items.length < 1 ||
+    value.items.length > MAX_MEDIA_ITEMS
+  ) {
     return false;
   }
 

@@ -21,7 +21,7 @@ function post(
   const { media = true, extra = "", actionExtra = "" } = options;
   return `<article>
     <header><a href="/@${username}/post/${postId}"><time>1h</time></a></header>
-    ${media ? `<img alt="Photo" src="https://cdn.example/${postId}.jpg">` : ""}
+    ${media ? `<img alt="Photo" src="https://scontent.cdninstagram.com/${postId}.jpg">` : ""}
     ${extra}
     ${actionRow(actionExtra)}
   </article>`;
@@ -73,7 +73,7 @@ describe("findPostContexts", () => {
 
   it("does not let a quoted timestamp duplicate the outer action row", () => {
     document.body.innerHTML = post("outer", "outer-id", {
-      extra: `<a href="/@quoted/post/quoted-id"><time>2h</time><img alt="Quoted" src="https://cdn.example/quoted.jpg"></a>`,
+      extra: `<a href="/@quoted/post/quoted-id"><time>2h</time><img alt="Quoted" src="https://scontent.cdninstagram.com/quoted.jpg"></a>`,
     });
 
     const contexts = findPostContexts(document);

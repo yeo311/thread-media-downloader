@@ -9,7 +9,9 @@ describe("isDownloadMediaRequest", () => {
         type: "DOWNLOAD_MEDIA",
         username: "wcvnzr",
         postId: "DanSdjRGhW-",
-        items: [{ type: "video", url: "https://cdn.example/video.mp4" }],
+        items: [
+          { type: "video", url: "https://scontent.cdninstagram.com/video.mp4" },
+        ],
       }),
     ).toBe(true);
   });
@@ -25,6 +27,17 @@ describe("isDownloadMediaRequest", () => {
     ).toBe(false);
   });
 
+  it("rejects URLs outside the trusted Threads CDN allowlist", () => {
+    expect(
+      isDownloadMediaRequest({
+        type: "DOWNLOAD_MEDIA",
+        username: "u",
+        postId: "p",
+        items: [{ type: "image", url: "https://cdn.example/photo.jpg" }],
+      }),
+    ).toBe(false);
+  });
+
   it("rejects more than 20 items", () => {
     expect(
       isDownloadMediaRequest({
@@ -33,7 +46,7 @@ describe("isDownloadMediaRequest", () => {
         postId: "p",
         items: Array.from({ length: 21 }, (_, index) => ({
           type: "image",
-          url: `https://cdn.example/${index}.jpg`,
+          url: `https://scontent.cdninstagram.com/${index}.jpg`,
         })),
       }),
     ).toBe(false);

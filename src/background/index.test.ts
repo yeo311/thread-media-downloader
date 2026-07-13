@@ -6,7 +6,7 @@ const validRequest: DownloadMediaRequest = {
   type: "DOWNLOAD_MEDIA",
   username: "user",
   postId: "post",
-  items: [{ type: "image", url: "https://cdn.example/photo.jpg" }],
+  items: [{ type: "image", url: "https://scontent.cdninstagram.com/photo.jpg" }],
 };
 
 afterEach(() => {

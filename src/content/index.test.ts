@@ -6,7 +6,7 @@ import { scanAndMount, startThreadsMediaDownloader } from "./index";
 function post(postId: string): string {
   return `<article>
     <a href="/@user/post/${postId}"><time>1h</time></a>
-    <img alt="Photo" src="https://cdn.example/${postId}.jpg">
+    <img alt="Photo" src="https://scontent.cdninstagram.com/${postId}.jpg">
     <div data-actions>
       ${Array.from({ length: 4 }, (_, index) => `<div><div role="button"><svg aria-label="a${index}"></svg></div></div>`).join("")}
     </div>
@@ -29,6 +29,7 @@ describe("content coordination", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    history.replaceState(null, "", "/");
   });
 
   it("mounts idempotently", () => {
@@ -43,7 +44,10 @@ describe("content coordination", () => {
     document.body.innerHTML = post("one");
     scanAndMount(document, send);
     document.querySelector("a")!.setAttribute("href", "/@user/post/two");
-    document.querySelector("img")!.setAttribute("src", "https://cdn.example/two.jpg");
+    document.querySelector("img")!.setAttribute(
+      "src",
+      "https://scontent.cdninstagram.com/two.jpg",
+    );
 
     expect(scanAndMount(document, send)).toBe(1);
     const slots = document.querySelectorAll<HTMLElement>("[data-tmd-action-slot]");
@@ -59,6 +63,29 @@ describe("content coordination", () => {
     vi.runOnlyPendingTimers();
 
     expect(document.querySelectorAll("[data-tmd-action-slot]")).toHaveLength(1);
+    stop();
+  });
+
+  it("rescans attribute-only card swaps on SPA navigation via pushState", async () => {
+    document.body.innerHTML = post("one");
+    const stop = startThreadsMediaDownloader(document, send);
+    expect(document.querySelectorAll("[data-tmd-action-slot]")).toHaveLength(1);
+
+    // Threads can swap a virtualized card's content in place (no nodes
+    // added/removed), which the childList MutationObserver never sees.
+    document.querySelector("a")!.setAttribute("href", "/@user/post/two");
+    document.querySelector("img")!.setAttribute(
+      "src",
+      "https://scontent.cdninstagram.com/two.jpg",
+    );
+    history.pushState({}, "", "/@user/post/two");
+
+    await Promise.resolve();
+    vi.runOnlyPendingTimers();
+
+    const slots = document.querySelectorAll<HTMLElement>("[data-tmd-action-slot]");
+    expect(slots).toHaveLength(1);
+    expect(slots[0]?.dataset.tmdPostId).toBe("two");
     stop();
   });
 });
