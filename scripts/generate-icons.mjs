@@ -4,7 +4,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 
 export async function generateIcons(root, dist) {
-  const source = await readFile(join(root, "src/assets/icon.svg"));
+  const source = await readFile(join(root, "src/assets/icon.png"));
   const iconDirectory = join(dist, "icons");
   await mkdir(iconDirectory, { recursive: true });
   await Promise.all(
